@@ -47,3 +47,47 @@ PUT {{esp32webapp_HostAddress}}/api/cards/4
 Content-Type: application/json
 
 { "ownerName": "Adam prívesok", "isActive": false }
+
+
+### Zoznam pravidiel aj s podmienkami
+GET {{esp32webapp_HostAddress}}/api/rules
+Accept: application/json
+
+### Posledných 20 spustení pravidiel
+GET {{esp32webapp_HostAddress}}/api/rules/executions?count=20
+Accept: application/json
+
+### Nové pravidlo: pri teplote nad 25 °C zapni relé (test)
+POST {{esp32webapp_HostAddress}}/api/rules
+Content-Type: application/json
+
+{
+  "name": "Test - teplo",
+  "isActive": true,
+  "actionTopic": "dom/izba1/svetlo/prikaz",
+  "actionPayload": "ON",
+  "conditions": [
+    { "nodeId": "izba1", "sensorType": "teplota", "operator": ">", "value": 25 }
+  ]
+}
+
+### Úprava pravidla 1: prah svetla 500 (nahradí všetky podmienky)
+PUT {{esp32webapp_HostAddress}}/api/rules/1
+Content-Type: application/json
+
+{
+  "name": "Svetlo pri pohybe v tme",
+  "isActive": true,
+  "actionTopic": "dom/izba1/svetlo/prikaz",
+  "actionPayload": "ON",
+  "conditions": [
+    { "nodeId": "chodba", "sensorType": "pohyb", "operator": "==", "value": 1 },
+    { "nodeId": "izba1", "sensorType": "svetlo", "operator": "<", "value": 500 }
+  ]
+}
+
+### Vypnutie pravidla 2 bez zmazania
+PATCH {{esp32webapp_HostAddress}}/api/rules/2/active
+Content-Type: application/json
+
+{ "isActive": false }

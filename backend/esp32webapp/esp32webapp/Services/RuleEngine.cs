@@ -53,6 +53,11 @@ public class RuleEngine
         return triggered;
     }
 
+    public void ResetRule(int ruleId)
+    {
+        _lastResult.TryRemove(ruleId, out _);
+    }
+
     private bool Plati(RuleCondition c)
     {
         // Ak zo senzora ešte neprišla žiadna hodnota, podmienka neplatí
