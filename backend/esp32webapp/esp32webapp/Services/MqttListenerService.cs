@@ -14,12 +14,15 @@ public class MqttListenerService : BackgroundService
     private readonly IMqttClient _client;
     private readonly ILogger<MqttListenerService> _logger;
     private readonly IConfiguration _config;
+    private readonly RuleEngine _rules;
 
-    public MqttListenerService(IServiceScopeFactory scopeFactory, ILogger<MqttListenerService> logger, IConfiguration config)
+    public MqttListenerService(IServiceScopeFactory scopeFactory, ILogger<MqttListenerService> logger,
+                               IConfiguration config, RuleEngine rules)
     {
         _scopeFactory = scopeFactory;
         _logger = logger;
         _config = config;
+        _rules = rules;
         _client = new MqttFactory().CreateMqttClient();
     }
 
@@ -110,6 +113,27 @@ public class MqttListenerService : BackgroundService
             Timestamp = DateTime.UtcNow
         });
         await db.SaveChangesAsync();
+
+        // Nové meranie môže spustiť pravidlá automatizácie
+        var triggered = await _rules.EvaluateAsync(db, nodeId, type, value);
+
+        foreach (var rule in triggered)
+        {
+            await PublishAsync(rule.ActionTopic, rule.ActionPayload);
+
+            db.RuleExecutions.Add(new RuleExecution
+            {
+                RuleId = rule.Id,
+                ActionTopic = rule.ActionTopic,
+                ActionPayload = rule.ActionPayload,
+                Timestamp = DateTime.UtcNow
+            });
+        }
+
+        if (triggered.Count > 0)
+        {
+            await db.SaveChangesAsync();
+        }
     }
 
     private async Task UpdateNodeAsync(AppDbContext db, string nodeId, string type, string payload)
