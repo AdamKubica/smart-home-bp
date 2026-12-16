@@ -145,37 +145,141 @@ namespace esp32webapp.Migrations
 
                     b.Property<string>("ActionPayload")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
 
                     b.Property<string>("ActionTopic")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("ConditionOperator")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("ConditionSensor")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<double>("ConditionValue")
-                        .HasColumnType("float");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("NodeId")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.HasKey("Id");
 
                     b.ToTable("Rules");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            ActionPayload = "ON",
+                            ActionTopic = "dom/izba1/svetlo/prikaz",
+                            IsActive = true,
+                            Name = "Svetlo pri pohybe v tme"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            ActionPayload = "OFF",
+                            ActionTopic = "dom/izba1/svetlo/prikaz",
+                            IsActive = true,
+                            Name = "Vypnutie svetla bez pohybu"
+                        });
+                });
+
+            modelBuilder.Entity("esp32webapp.Models.RuleCondition", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("NodeId")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("Operator")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("nvarchar(2)");
+
+                    b.Property<int>("RuleId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SensorType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<double>("Value")
+                        .HasColumnType("float");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RuleId");
+
+                    b.ToTable("RuleConditions");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            NodeId = "chodba",
+                            Operator = "==",
+                            RuleId = 1,
+                            SensorType = "pohyb",
+                            Value = 1.0
+                        },
+                        new
+                        {
+                            Id = 2,
+                            NodeId = "izba1",
+                            Operator = "<",
+                            RuleId = 1,
+                            SensorType = "svetlo",
+                            Value = 50.0
+                        },
+                        new
+                        {
+                            Id = 3,
+                            NodeId = "chodba",
+                            Operator = "==",
+                            RuleId = 2,
+                            SensorType = "pohyb",
+                            Value = 0.0
+                        });
+                });
+
+            modelBuilder.Entity("esp32webapp.Models.RuleExecution", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ActionPayload")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("ActionTopic")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("RuleId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("Timestamp")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RuleId");
+
+                    b.HasIndex("Timestamp");
+
+                    b.ToTable("RuleExecutions");
                 });
 
             modelBuilder.Entity("esp32webapp.Models.SensorReading", b =>
@@ -188,11 +292,13 @@ namespace esp32webapp.Migrations
 
                     b.Property<string>("NodeId")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
                     b.Property<string>("SensorType")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
                     b.Property<DateTime>("Timestamp")
                         .HasColumnType("datetime2");
@@ -202,7 +308,32 @@ namespace esp32webapp.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("NodeId", "SensorType", "Timestamp");
+
                     b.ToTable("SensorReadings");
+                });
+
+            modelBuilder.Entity("esp32webapp.Models.RuleCondition", b =>
+                {
+                    b.HasOne("esp32webapp.Models.Rule", null)
+                        .WithMany("Conditions")
+                        .HasForeignKey("RuleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("esp32webapp.Models.RuleExecution", b =>
+                {
+                    b.HasOne("esp32webapp.Models.Rule", null)
+                        .WithMany()
+                        .HasForeignKey("RuleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("esp32webapp.Models.Rule", b =>
+                {
+                    b.Navigation("Conditions");
                 });
 #pragma warning restore 612, 618
         }

@@ -1,14 +1,23 @@
-﻿namespace esp32webapp.Models;
+﻿using System.ComponentModel.DataAnnotations;
 
+namespace esp32webapp.Models;
+
+// Pravidlo automatizácie: keď platia všetky podmienky, akcia sa pošle cez MQTT
 public class Rule
 {
     public int Id { get; set; }
+
+    [MaxLength(100)]
     public string Name { get; set; } = "";
-    public string NodeId { get; set; } = "";
-    public string ConditionSensor { get; set; } = "";
-    public string ConditionOperator { get; set; } = "";
-    public double ConditionValue { get; set; }
-    public string ActionTopic { get; set; } = "";
-    public string ActionPayload { get; set; } = "";
+
     public bool IsActive { get; set; } = true;
+
+    // Akcia, napr. téma "dom/izba1/svetlo/prikaz" a správa "ON"
+    [MaxLength(100)]
+    public string ActionTopic { get; set; } = "";
+
+    [MaxLength(50)]
+    public string ActionPayload { get; set; } = "";
+
+    public List<RuleCondition> Conditions { get; set; } = new();
 }
