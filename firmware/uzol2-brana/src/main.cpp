@@ -59,7 +59,7 @@ void pripojMQTT() {
   while (!mqtt.connected()) {
     Serial.print("Pripajam na MQTT...");
     // Last Will: ak uzol vypadne, broker za neho pošle "offline"
-    if (mqtt.connect(MQTT_CLIENT_ID, TOPIC_STAV, 1, true, "offline")) {
+    if (mqtt.connect(MQTT_CLIENT_ID, MQTT_USER, MQTT_PASS, TOPIC_STAV, 1, true, "offline")) {
       Serial.println(" OK");
       mqtt.publish(TOPIC_STAV, "online", true);
       mqtt.subscribe(TOPIC_ODPOVED);

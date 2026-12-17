@@ -13,4 +13,6 @@
   #define WIFI_PASS   ""
   #define MQTT_BROKER "broker.hivemq.com"
   #define MQTT_PORT   1883
+  #define MQTT_USER   nullptr
+  #define MQTT_PASS   nullptr
 #endif
