@@ -33,10 +33,19 @@ public class MqttListenerService : BackgroundService
         int port = _config.GetValue("Mqtt:Port", 1883);
         string clientId = _config["Mqtt:ClientId"] ?? "dotnet-backend";
 
-        var options = new MqttClientOptionsBuilder()
+        string? username = _config["Mqtt:Username"];
+        string? password = _config["Mqtt:Password"];
+
+        var builder = new MqttClientOptionsBuilder()
             .WithTcpServer(host, port)
-            .WithClientId(clientId)
-            .Build();
+            .WithClientId(clientId);
+
+        if (!string.IsNullOrEmpty(username))
+        {
+            builder = builder.WithCredentials(username, password);
+        }
+
+        var options = builder.Build();
 
         _client.ApplicationMessageReceivedAsync += HandleMessageAsync;
 
