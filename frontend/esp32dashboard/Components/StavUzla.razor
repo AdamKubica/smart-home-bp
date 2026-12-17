@@ -1,0 +1,16 @@
+﻿@if (Uzol == null)
+{
+    <span class="badge bg-secondary">neznámy</span>
+}
+else if (Uzol.IsOnline)
+{
+    <span class="badge bg-success">online</span>
+}
+else
+{
+    <span class="badge bg-secondary">offline</span>
+}
+
+@code {
+    [Parameter] public UzolDto? Uzol { get; set; }
+}

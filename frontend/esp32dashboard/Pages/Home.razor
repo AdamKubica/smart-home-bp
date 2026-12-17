@@ -1,0 +1,232 @@
+﻿@page "/"
+@implements IDisposable
+@inject HttpClient Http
+
+<PageTitle>Prehľad</PageTitle>
+
+<h1 class="mb-4">Prehľad</h1>
+
+@if (chyba != null)
+{
+    <div class="alert alert-danger">@chyba</div>
+}
+
+@if (uzly == null)
+{
+    <p>Načítavam...</p>
+}
+else
+{
+    <div class="row g-3">
+
+        @* Izba: teplota, svetlo a ovládanie relé *@
+        <div class="col-md-4">
+            <div class="card h-100">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <strong>Izba</strong>
+                    <StavUzla Uzol="@Uzol("izba1")" />
+                </div>
+                <div class="card-body">
+                    <p class="mb-1">Teplota: <strong>@Hodnota("izba1", "teplota", "0.0") °C</strong></p>
+                    <p class="mb-3">Svetlo: <strong>@Hodnota("izba1", "svetlo", "0")</strong></p>
+
+                    <button class="btn btn-warning me-2" @onclick="() => SvetloAsync(true)">Zapnúť svetlo</button>
+                    <button class="btn btn-outline-secondary" @onclick="() => SvetloAsync(false)">Vypnúť svetlo</button>
+
+                    @if (sprava != null)
+                    {
+                        <p class="mt-2 mb-0 small text-muted">@sprava</p>
+                    }
+                </div>
+                <div class="card-footer small text-muted">@PoslednaSprava("izba1")</div>
+            </div>
+        </div>
+
+        @* Chodba: senzor pohybu *@
+        <div class="col-md-4">
+            <div class="card h-100">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <strong>Chodba</strong>
+                    <StavUzla Uzol="@Uzol("chodba")" />
+                </div>
+                <div class="card-body">
+                    <p class="mb-0">
+                        Pohyb:
+                        @if (JePohyb())
+                        {
+                            <span class="badge bg-warning text-dark">áno</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-light text-dark">nie</span>
+                        }
+                    </p>
+                </div>
+                <div class="card-footer small text-muted">@PoslednaSprava("chodba")</div>
+            </div>
+        </div>
+
+        @* Brána: posledný pokus o prístup cez RFID *@
+        <div class="col-md-4">
+            <div class="card h-100">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <strong>Brána</strong>
+                    <StavUzla Uzol="@Uzol("brana")" />
+                </div>
+                <div class="card-body">
+                    @if (poslednyPristup == null)
+                    {
+                        <p class="mb-0">Zatiaľ žiadny prístup.</p>
+                    }
+                    else
+                    {
+                        <p class="mb-1">Posledný prístup: <strong>@Majitel(poslednyPristup)</strong></p>
+                        <p class="mb-0">
+                            @if (poslednyPristup.Granted)
+                            {
+                                <span class="badge bg-success">povolený</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-danger">zamietnutý</span>
+                            }
+                            <span class="small text-muted ms-2">@Cas.PredKolko(poslednyPristup.Timestamp)</span>
+                        </p>
+                    }
+                </div>
+                <div class="card-footer small text-muted">@PoslednaSprava("brana")</div>
+            </div>
+        </div>
+
+    </div>
+}
+
+@code {
+    private List<UzolDto>? uzly;
+    private List<MeranieDto> merania = new();
+    private PristupDto? poslednyPristup;
+    private string? chyba;
+    private string? sprava;
+
+    private PeriodicTimer? casovac;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await NacitajAsync();
+
+        // Údaje sa obnovujú každých 5 sekúnd
+        casovac = new PeriodicTimer(TimeSpan.FromSeconds(5));
+        _ = ObnovujAsync();
+    }
+
+    private async Task ObnovujAsync()
+    {
+        while (casovac != null && await casovac.WaitForNextTickAsync())
+        {
+            await NacitajAsync();
+            StateHasChanged();
+        }
+    }
+
+    private async Task NacitajAsync()
+    {
+        try
+        {
+            uzly = await Http.GetFromJsonAsync<List<UzolDto>>("api/nodes");
+            merania = await Http.GetFromJsonAsync<List<MeranieDto>>("api/sensors/latest") ?? new();
+
+            var pristupy = await Http.GetFromJsonAsync<List<PristupDto>>("api/accesslogs?count=1");
+            poslednyPristup = pristupy?.FirstOrDefault();
+
+            chyba = null;
+        }
+        catch (Exception ex)
+        {
+            chyba = "Backend nie je dostupný: " + ex.Message;
+        }
+    }
+
+    private async Task SvetloAsync(bool zapnut)
+    {
+        string prikaz;
+        if (zapnut)
+        {
+            prikaz = "ON";
+        }
+        else
+        {
+            prikaz = "OFF";
+        }
+
+        try
+        {
+            var odpoved = await Http.PostAsJsonAsync("api/devices/izba1/light", new { on = zapnut });
+            if (odpoved.IsSuccessStatusCode)
+            {
+                sprava = $"Príkaz {prikaz} odoslaný o {DateTime.Now:H:mm:ss}.";
+            }
+            else
+            {
+                sprava = $"Príkaz sa nepodarilo odoslať ({(int)odpoved.StatusCode}).";
+            }
+        }
+        catch (Exception ex)
+        {
+            sprava = "Chyba: " + ex.Message;
+        }
+    }
+
+    private UzolDto? Uzol(string nodeId)
+    {
+        return uzly?.FirstOrDefault(u => u.NodeId == nodeId);
+    }
+
+    private string Hodnota(string nodeId, string sensorType, string format)
+    {
+        var meranie = merania.FirstOrDefault(m => m.NodeId == nodeId && m.SensorType == sensorType);
+        if (meranie == null)
+        {
+            return "–";
+        }
+
+        return meranie.Value.ToString(format);
+    }
+
+    private bool JePohyb()
+    {
+        var meranie = merania.FirstOrDefault(m => m.NodeId == "chodba" && m.SensorType == "pohyb");
+        if (meranie == null)
+        {
+            return false;
+        }
+
+        return meranie.Value == 1;
+    }
+
+    private string PoslednaSprava(string nodeId)
+    {
+        var uzol = Uzol(nodeId);
+        if (uzol == null)
+        {
+            return "Uzol ešte neposlal žiadnu správu.";
+        }
+
+        return "Posledná správa " + Cas.PredKolko(uzol.LastSeen);
+    }
+
+    private static string Majitel(PristupDto pristup)
+    {
+        if (string.IsNullOrEmpty(pristup.Owner))
+        {
+            return "neznáma karta " + pristup.Uid;
+        }
+
+        return pristup.Owner;
+    }
+
+    public void Dispose()
+    {
+        casovac?.Dispose();
+        casovac = null;
+    }
+}
